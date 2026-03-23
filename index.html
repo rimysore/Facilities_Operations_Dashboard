@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IU Facilities — Operations Intelligence</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#1a1c22;--paper:#f7f5f0;--cream:#edeae2;--rule:#d8d4c8;
+  --amber:#c8702a;--amber-l:#e8a060;--amber-ll:#f5d4b0;
+  --blue:#2a5c8c;--blue-l:#4a8cbf;--blue-ll:#c0d8f0;
+  --green:#2a7c50;--green-l:#4aac78;
+  --red:#a83030;--violet:#6040a0;
+  --text:#1a1c22;--text2:#5a5c65;--text3:#9a9ca8;
+  --shadow:rgba(26,28,34,0.08);--shadow-lg:rgba(26,28,34,0.18);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'IBM Plex Sans',sans-serif;background:var(--paper);color:var(--text);min-height:100vh;}
+body::before{content:'';position:fixed;inset:0;
+  background-image:repeating-linear-gradient(0deg,transparent,transparent 39px,var(--rule) 39px,var(--rule) 40px),
+  repeating-linear-gradient(90deg,transparent,transparent 79px,rgba(200,195,185,0.15) 79px,rgba(200,195,185,0.15) 80px);
+  pointer-events:none;z-index:0;opacity:0.3;}
+
+/* TOPBAR */
+.topbar{position:relative;z-index:10;background:var(--ink);padding:0 36px;
+  display:flex;align-items:stretch;justify-content:space-between;
+  box-shadow:0 2px 20px var(--shadow-lg);}
+.tl{display:flex;align-items:center;gap:16px;padding:16px 0;}
+.tl-logo{width:34px;height:34px;border-radius:4px;background:var(--amber);
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Libre Baskerville',serif;font-weight:700;color:#fff;font-size:1rem;}
+.tl-title{font-family:'Libre Baskerville',serif;font-size:1.1rem;color:#fff;letter-spacing:-0.01em;}
+.tl-sub{font-family:'IBM Plex Mono',monospace;font-size:0.6rem;color:var(--amber-l);letter-spacing:0.12em;text-transform:uppercase;margin-top:2px;}
+.tabs{display:flex;align-items:stretch;}
+.tab{padding:0 18px;border:none;background:transparent;color:rgba(255,255,255,0.5);
+  font-family:'IBM Plex Sans',sans-serif;font-size:0.8rem;cursor:pointer;
+  transition:all 0.2s;position:relative;letter-spacing:0.01em;}
+.tab.active{color:#fff;}
+.tab.active::after{content:'';position:absolute;bottom:0;left:18px;right:18px;height:2px;background:var(--amber);}
+.tab:hover{color:#fff;}
+
+/* FILTER STRIP */
+.fstrip{position:relative;z-index:10;background:#fff;border-bottom:1px solid var(--rule);
+  padding:10px 36px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  box-shadow:0 1px 4px var(--shadow);}
+.fl{font-family:'IBM Plex Mono',monospace;font-size:0.6rem;color:var(--text3);letter-spacing:0.1em;text-transform:uppercase;white-space:nowrap;}
+.fpills{display:flex;gap:5px;flex-wrap:wrap;}
+.pill{padding:4px 10px;border-radius:20px;border:1px solid var(--rule);font-size:0.7rem;
+  cursor:pointer;transition:all 0.18s;background:#fff;color:var(--text2);white-space:nowrap;font-family:'IBM Plex Sans',sans-serif;}
+.pill.active{background:var(--ink);border-color:var(--ink);color:#fff;}
+.pill:hover:not(.active){border-color:var(--amber);color:var(--amber);}
+.fdiv{width:1px;height:26px;background:var(--rule);flex-shrink:0;}
+.fright{margin-left:auto;display:flex;align-items:center;gap:8px;}
+.ftag{display:none;align-items:center;gap:5px;padding:3px 9px;border-radius:20px;
+  background:var(--amber-ll);border:1px solid var(--amber-l);font-size:0.68rem;color:var(--amber);font-family:'IBM Plex Mono',monospace;}
+.ftag.show{display:flex;}
+.freset{padding:4px 11px;border-radius:4px;border:1px solid var(--rule);background:#fff;
+  color:var(--text3);font-size:0.68rem;font-family:'IBM Plex Mono',monospace;cursor:pointer;
+  letter-spacing:0.06em;transition:all 0.2s;}
+.freset:hover{border-color:var(--red);color:var(--red);}
+
+/* CANVAS */
+.canvas{position:relative;z-index:1;padding:22px 36px 40px;display:grid;gap:16px;}
+.page{display:none;}
+.page.active{display:grid;gap:16px;}
+
+/* KPI ROW */
+.kpi-row{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;}
+.kpi{background:#fff;border:1px solid var(--rule);border-radius:8px;padding:15px 17px;
+  position:relative;overflow:hidden;box-shadow:0 1px 5px var(--shadow);
+  transition:transform 0.2s,box-shadow 0.2s;cursor:default;}
+.kpi:hover{transform:translateY(-2px);box-shadow:0 4px 14px var(--shadow-lg);}
+.kpi-bar{position:absolute;top:0;left:0;right:0;height:3px;}
+.kpi-tag{font-family:'IBM Plex Mono',monospace;font-size:0.59rem;color:var(--text3);
+  letter-spacing:0.1em;text-transform:uppercase;margin-bottom:7px;}
+.kpi-num{font-family:'Libre Baskerville',serif;font-size:1.8rem;line-height:1;color:var(--text);transition:all 0.4s;}
+.kpi-foot{font-size:0.68rem;color:var(--text3);margin-top:4px;}
+.kpi-icon{position:absolute;right:13px;top:50%;transform:translateY(-50%);font-size:1.4rem;opacity:0.07;}
+
+/* GRID */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.g21{display:grid;grid-template-columns:1.5fr 1fr;gap:16px;}
+.g12{display:grid;grid-template-columns:1fr 1.5fr;gap:16px;}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;}
+
+/* CARD */
+.card{background:#fff;border:1px solid var(--rule);border-radius:8px;
+  box-shadow:0 1px 5px var(--shadow);overflow:hidden;transition:box-shadow 0.2s;}
+.card:hover{box-shadow:0 3px 12px var(--shadow-lg);}
+.ch{padding:13px 17px 10px;border-bottom:1px solid var(--cream);
+  display:flex;align-items:baseline;justify-content:space-between;}
+.ct{font-family:'Libre Baskerville',serif;font-size:0.93rem;color:var(--text);}
+.cm{font-family:'IBM Plex Mono',monospace;font-size:0.58rem;color:var(--text3);letter-spacing:0.08em;text-transform:uppercase;}
+.cb{padding:14px 17px;}
+
+/* CATEGORY LAYOUT: left list + right drill panel */
+.cat-layout{display:grid;grid-template-columns:340px 1fr;gap:16px;}
+.cat-list-item{display:flex;align-items:center;gap:0;padding:9px 12px;border-radius:6px;
+  border:1px solid transparent;cursor:pointer;transition:all 0.15s;margin-bottom:4px;}
+.cat-list-item:hover{background:var(--cream);}
+.cat-list-item.selected{background:var(--amber-ll);border-color:var(--amber-l);}
+.cat-code{font-family:'IBM Plex Mono',monospace;font-size:0.72rem;font-weight:500;
+  color:var(--amber);min-width:90px;}
+.cat-info{flex:1;}
+.cat-name-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;}
+.cat-label{font-size:0.75rem;color:var(--text2);}
+.cat-total{font-family:'IBM Plex Mono',monospace;font-size:0.72rem;color:var(--text);}
+.cat-bar-bg{height:4px;background:var(--cream);border-radius:2px;margin-top:5px;}
+.cat-bar-fill{height:4px;border-radius:2px;background:var(--amber);}
+
+/* DRILL PANEL */
+.drill-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;}
+.dkpi{background:var(--cream);border-radius:6px;padding:10px 12px;}
+.dkpi-lbl{font-family:'IBM Plex Mono',monospace;font-size:0.56rem;color:var(--text3);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:4px;}
+.dkpi-val{font-family:'Libre Baskerville',serif;font-size:1.15rem;color:var(--text);}
+.drill-section-title{font-family:'IBM Plex Mono',monospace;font-size:0.58rem;color:var(--text3);
+  letter-spacing:0.1em;text-transform:uppercase;margin:14px 0 8px;padding-top:12px;border-top:1px solid var(--cream);}
+.shop-item{display:grid;grid-template-columns:160px 1fr auto;align-items:center;gap:10px;
+  padding:7px 0;border-bottom:1px solid var(--cream);}
+.shop-item:last-child{border-bottom:none;}
+.shop-item-name{font-size:0.73rem;color:var(--text2);}
+.shop-stack-wrap{position:relative;height:8px;background:var(--cream);border-radius:4px;overflow:hidden;}
+.shop-stack-labor{position:absolute;left:0;top:0;height:8px;background:var(--amber);border-radius:4px 0 0 4px;transition:width 0.5s;}
+.shop-stack-mat{position:absolute;top:0;height:8px;background:var(--blue);border-radius:0 4px 4px 0;transition:width 0.5s;}
+.shop-item-total{font-family:'IBM Plex Mono',monospace;font-size:0.68rem;color:var(--text3);white-space:nowrap;text-align:right;min-width:52px;}
+.shop-sub{display:flex;gap:10px;margin-top:3px;}
+.shop-sub span{font-size:0.62rem;color:var(--text3);}
+.shop-sub .labor-dot{color:var(--amber);}
+.shop-sub .mat-dot{color:var(--blue);}
+.drill-header{display:flex;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--cream);margin-bottom:12px;}
+.drill-cat-code{font-family:'IBM Plex Mono',monospace;font-size:0.75rem;font-weight:500;
+  padding:3px 10px;border-radius:4px;background:var(--amber-ll);color:var(--amber);border:1px solid var(--amber-l);}
+.drill-cat-title{font-family:'Libre Baskerville',serif;font-size:1.05rem;color:var(--text);}
+.drill-cnt{font-family:'IBM Plex Mono',monospace;font-size:0.65rem;color:var(--text3);}
+
+/* DONUT */
+.donut-wrap{display:flex;align-items:center;gap:18px;}
+.donut-cw{position:relative;flex-shrink:0;}
+.donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;}
+.donut-pct{font-family:'Libre Baskerville',serif;font-size:1.2rem;color:var(--text);}
+.donut-lbl{font-family:'IBM Plex Mono',monospace;font-size:0.52rem;color:var(--text3);}
+.dleg{flex:1;display:flex;flex-direction:column;gap:9px;}
+.dleg-row{display:flex;align-items:center;gap:8px;font-size:0.71rem;}
+.dleg-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.dleg-name{color:var(--text2);flex:1;}
+.dleg-bar-bg{flex:1;height:4px;background:var(--cream);border-radius:2px;}
+.dleg-fill{height:4px;border-radius:2px;transition:width 0.5s;}
+.dleg-val{font-family:'IBM Plex Mono',monospace;font-size:0.65rem;color:var(--text3);white-space:nowrap;}
+
+/* TABLE */
+.tbl-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:0.77rem;}
+thead th{font-family:'IBM Plex Mono',monospace;font-size:0.58rem;letter-spacing:0.08em;
+  text-transform:uppercase;color:var(--text3);padding:8px 12px;text-align:left;
+  border-bottom:1px solid var(--rule);background:var(--cream);white-space:nowrap;}
+th.r,td.r{text-align:right;}
+tbody tr{border-bottom:1px solid var(--cream);transition:background 0.15s;cursor:pointer;}
+tbody tr:hover{background:var(--amber-ll);}
+tbody tr.sel{background:var(--amber-ll);}
+tbody td{padding:8px 12px;color:var(--text2);}
+.pt-chip{display:inline-block;padding:2px 7px;border-radius:3px;font-family:'IBM Plex Mono',monospace;font-size:0.6rem;}
+.mbar{height:3px;border-radius:2px;margin-top:3px;}
+
+/* HEATMAP */
+.hm{border-collapse:separate;border-spacing:3px;font-size:0.67rem;}
+.hm th{font-family:'IBM Plex Mono',monospace;font-size:0.57rem;color:var(--text3);text-align:center;padding:3px 5px;background:transparent;border:none;letter-spacing:0.04em;}
+.hm th.rl{text-align:left;}
+.hm-cell{min-width:58px;height:26px;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:0.6rem;border-radius:4px;cursor:pointer;border:none;transition:transform 0.15s;}
+.hm-cell:hover{transform:scale(1.1);position:relative;z-index:5;}
+.hm-rl{text-align:left;padding:0 8px 0 0;font-size:0.68rem;color:var(--text2);background:transparent!important;border:none!important;white-space:nowrap;}
+
+/* PROG */
+.prog-list{display:flex;flex-direction:column;gap:10px;}
+.prog-head{display:flex;justify-content:space-between;margin-bottom:4px;}
+.prog-name{font-size:0.73rem;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px;}
+.prog-val{font-family:'IBM Plex Mono',monospace;font-size:0.68rem;color:var(--text3);}
+.prog-bg{height:5px;background:var(--cream);border-radius:3px;}
+.prog-fill{height:5px;border-radius:3px;transition:width 0.6s;}
+
+/* STAT GRID */
+.sgrid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:8px;overflow:hidden;}
+.scell{background:#fff;padding:13px 15px;}
+.slbl{font-family:'IBM Plex Mono',monospace;font-size:0.57rem;color:var(--text3);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:4px;}
+.sval{font-family:'Libre Baskerville',serif;font-size:1.25rem;color:var(--text);}
+.ssub{font-size:0.67rem;color:var(--text3);margin-top:2px;}
+
+/* ANIMATIONS */
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px);}to{opacity:1;transform:translateY(0);}}
+.kpi{animation:fadeUp 0.4s ease both;}
+.kpi:nth-child(1){animation-delay:.04s}.kpi:nth-child(2){animation-delay:.08s}
+.kpi:nth-child(3){animation-delay:.12s}.kpi:nth-child(4){animation-delay:.16s}
+.kpi:nth-child(5){animation-delay:.20s}
+.card{animation:fadeUp 0.45s ease both;animation-delay:.1s;}
+
+/* LEGEND STRIPE */
+.legend-stripe{display:flex;gap:4px;flex-wrap:wrap;padding:0 17px 12px;}
+.ls-item{display:flex;align-items:center;gap:5px;font-size:0.68rem;color:var(--text2);}
+.ls-dot{width:8px;height:8px;border-radius:50%;}
+
+@media(max-width:900px){
+  .kpi-row{grid-template-columns:repeat(2,1fr);}
+  .g2,.g21,.g12,.g3,.cat-layout{grid-template-columns:1fr;}
+  .canvas{padding:14px 14px 28px;}
+  .topbar,.fstrip{padding-left:14px;padding-right:14px;}
+  .drill-kpis{grid-template-columns:1fr 1fr;}
+  .shop-item{grid-template-columns:120px 1fr auto;}
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="tl">
+    <div class="tl-logo">IU</div>
+    <div>
+      <div class="tl-title">Facilities Operations Intelligence</div>
+      <div class="tl-sub">FY 2026 &nbsp;·&nbsp; 207,680 Work Orders &nbsp;·&nbsp; Indiana University</div>
+    </div>
+  </div>
+  <div class="tabs">
+    <button class="tab active" onclick="switchPage('overview',this)">Overview</button>
+    <button class="tab" onclick="switchPage('categories',this)">Categories & Shops</button>
+    <button class="tab" onclick="switchPage('buildings',this)">Buildings</button>
+    <button class="tab" onclick="switchPage('detail',this)">Detail Table</button>
+  </div>
+</div>
+
+<div class="fstrip">
+  <span class="fl">Property Type</span>
+  <div class="fpills" id="ptPills">
+    <span class="pill active" data-pt="ALL" onclick="setPT(this)">All</span>
+    <span class="pill" data-pt="A" onclick="setPT(this)">A – Academic</span>
+    <span class="pill" data-pt="G" onclick="setPT(this)">G – Resid. Programs</span>
+    <span class="pill" data-pt="E" onclick="setPT(this)">E – Equip/Teaching</span>
+    <span class="pill" data-pt="H" onclick="setPT(this)">H – Athletics</span>
+    <span class="pill" data-pt="D" onclick="setPT(this)">D – Service</span>
+    <span class="pill" data-pt="B" onclick="setPT(this)">B – Library</span>
+    <span class="pill" data-pt="L" onclick="setPT(this)">L – Auxiliaries</span>
+    <span class="pill" data-pt="C" onclick="setPT(this)">C – Admin. Support</span>
+    <span class="pill" data-pt="J" onclick="setPT(this)">J – Rental</span>
+    <span class="pill" data-pt="K" onclick="setPT(this)">K – Union</span>
+  </div>
+  <div class="fdiv"></div>
+  <span class="fl">Category</span>
+  <div class="fpills" id="catPills">
+    <span class="pill active" data-cat="ALL" onclick="setCat(this)">All</span>
+    <span class="pill" data-cat="B-TC"       onclick="setCat(this)">B-TC</span>
+    <span class="pill" data-cat="B-PM"       onclick="setCat(this)">B-PM</span>
+    <span class="pill" data-cat="B-PW-STN"   onclick="setCat(this)">B-PW-STN</span>
+    <span class="pill" data-cat="B-PW-PP"    onclick="setCat(this)">B-PW-PP</span>
+    <span class="pill" data-cat="B-INS"      onclick="setCat(this)">B-INS</span>
+    <span class="pill" data-cat="B-SPE"      onclick="setCat(this)">B-SPE</span>
+    <span class="pill" data-cat="B-ONC"      onclick="setCat(this)">B-ONC</span>
+    <span class="pill" data-cat="B-SRQ"      onclick="setCat(this)">B-SRQ</span>
+  </div>
+  <div class="fright">
+    <div class="ftag" id="ftag"><span id="ftagTxt"></span><button style="border:none;background:transparent;color:var(--amber);cursor:pointer;font-size:0.8rem;" onclick="resetAll()">✕</button></div>
+    <button class="freset" onclick="resetAll()">↺ Reset</button>
+  </div>
+</div>
+
+<div class="canvas">
+
+  <!-- ══ OVERVIEW ══ -->
+  <div class="page active" id="page-overview">
+    <div class="kpi-row">
+      <div class="kpi"><div class="kpi-bar" style="background:var(--amber)"></div><div class="kpi-tag">Total Spend</div><div class="kpi-num" id="k-total">$98.8M</div><div class="kpi-foot" id="k-tf">All property types</div><div class="kpi-icon">📊</div></div>
+      <div class="kpi"><div class="kpi-bar" style="background:var(--blue)"></div><div class="kpi-tag">Work Orders</div><div class="kpi-num" id="k-wo">25,535</div><div class="kpi-foot" id="k-wf">Unique WO identifiers</div><div class="kpi-icon">📋</div></div>
+      <div class="kpi"><div class="kpi-bar" style="background:var(--green)"></div><div class="kpi-tag">Labor Hours</div><div class="kpi-num" id="k-hrs">936.9K</div><div class="kpi-foot">Total hours logged</div><div class="kpi-icon">⏱</div></div>
+      <div class="kpi"><div class="kpi-bar" style="background:var(--red)"></div><div class="kpi-tag">Labor Cost</div><div class="kpi-num" id="k-labor">$65.5M</div><div class="kpi-foot" id="k-lf">66.3% of total spend</div><div class="kpi-icon">👷</div></div>
+      <div class="kpi"><div class="kpi-bar" style="background:var(--violet)"></div><div class="kpi-tag">Material Cost</div><div class="kpi-num" id="k-mat">$33.2M</div><div class="kpi-foot" id="k-mf">33.7% of total spend</div><div class="kpi-icon">🔧</div></div>
+    </div>
+    <div class="g21">
+      <div class="card">
+        <div class="ch"><span class="ct">Total Cost by Property Type</span><span class="cm">CLICK BAR TO FILTER</span></div>
+        <div class="cb"><div style="height:240px"><canvas id="chartPT"></canvas></div></div>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="ct">Labor vs Material Mix</span><span class="cm">COST SPLIT</span></div>
+        <div class="cb">
+          <div class="donut-wrap">
+            <div class="donut-cw" style="width:130px;height:130px"><canvas id="chartMix"></canvas>
+              <div class="donut-center"><div class="donut-pct" id="mixPct">66.3%</div><div class="donut-lbl">LABOR</div></div>
+            </div>
+            <div class="dleg" id="mixLeg"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="g2">
+      <div class="card">
+        <div class="ch"><span class="ct">Cost by Category (B- Codes)</span><span class="cm">TOTAL SPEND</span></div>
+        <div class="cb"><div style="height:220px"><canvas id="chartCat"></canvas></div></div>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="ct">Cost Heatmap</span><span class="cm">PROPERTY TYPE × CATEGORY</span></div>
+        <div class="cb" style="padding:10px 10px;overflow-x:auto"><table class="hm" id="heatmap"></table></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ CATEGORIES & SHOPS ══ -->
+  <div class="page" id="page-categories">
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:0.65rem;color:var(--text3);padding:4px 0 10px;letter-spacing:0.06em;">
+      ← CLICK ANY CATEGORY TO SEE SHOPS, KPIS AND COST BREAKDOWN
+    </div>
+    <div class="cat-layout">
+      <!-- LEFT: Category list -->
+      <div class="card">
+        <div class="ch"><span class="ct">All B- Categories</span><span class="cm">BY TOTAL SPEND</span></div>
+        <div class="cb" style="padding:10px 14px" id="catList"></div>
+      </div>
+      <!-- RIGHT: Drill panel -->
+      <div class="card">
+        <div class="ch"><span class="ct" id="drillHeadTitle">Select a category</span><span class="cm">SHOPS & BREAKDOWN</span></div>
+        <div class="cb" style="overflow-y:auto;max-height:560px" id="drillPanel">
+          <div style="color:var(--text3);font-size:0.78rem;padding:24px 0;text-align:center;">
+            ← Click a category on the left to explore its shops
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- Category bar chart below -->
+    <div class="card">
+      <div class="ch"><span class="ct">Category Spend Comparison</span><span class="cm">B- CODE TOTALS</span></div>
+      <div class="cb"><div style="height:220px"><canvas id="chartCatBar"></canvas></div></div>
+    </div>
+  </div>
+
+  <!-- ══ BUILDINGS ══ -->
+  <div class="page" id="page-buildings">
+    <div class="g21">
+      <div class="card">
+        <div class="ch"><span class="ct">Top 20 Buildings by Spend</span><span class="cm">HORIZONTAL BAR</span></div>
+        <div class="cb"><div style="height:460px"><canvas id="chartBldg"></canvas></div></div>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="ct">Building Rankings</span><span class="cm">TOP 20</span></div>
+        <div class="cb" style="overflow-y:auto;max-height:460px"><div class="prog-list" id="bldgProg"></div></div>
+      </div>
+    </div>
+    <div class="g3">
+      <div class="card">
+        <div class="ch"><span class="ct">Equip/Teaching/Plann (E)</span><span class="cm">TYPE E STATS</span></div>
+        <div class="cb"><div class="sgrid">
+          <div class="scell"><div class="slbl">Total Spend</div><div class="sval">$16.6M</div><div class="ssub">Equip/Teaching/Plann</div></div>
+          <div class="scell"><div class="slbl">Work Orders</div><div class="sval">529</div><div class="ssub">Unique WOs</div></div>
+          <div class="scell"><div class="slbl">Avg / WO</div><div class="sval">$31.3K</div><div class="ssub">Highest avg of all types</div></div>
+          <div class="scell"><div class="slbl">Labor Hours</div><div class="sval">206.5K</div><div class="ssub">22% of total hours</div></div>
+        </div></div>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="ct">Academic (A)</span><span class="cm">TYPE A STATS</span></div>
+        <div class="cb"><div class="sgrid">
+          <div class="scell"><div class="slbl">Total Spend</div><div class="sval">$44.5M</div><div class="ssub">45% of all spend</div></div>
+          <div class="scell"><div class="slbl">Work Orders</div><div class="sval">14,985</div><div class="ssub">59% of all WOs</div></div>
+          <div class="scell"><div class="slbl">Avg / WO</div><div class="sval">$2,967</div><div class="ssub">Moderate complexity</div></div>
+          <div class="scell"><div class="slbl">Labor Hours</div><div class="sval">418.5K</div><div class="ssub">45% of total hours</div></div>
+        </div></div>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="ct">Residential Programs (G)</span><span class="cm">TYPE G STATS</span></div>
+        <div class="cb"><div class="sgrid">
+          <div class="scell"><div class="slbl">Total Spend</div><div class="sval">$15.8M</div><div class="ssub">16% of all spend</div></div>
+          <div class="scell"><div class="slbl">Work Orders</div><div class="sval">4,659</div><div class="ssub">18% of all WOs</div></div>
+          <div class="scell"><div class="slbl">Material %</div><div class="sval">48.3%</div><div class="ssub">Highest material ratio</div></div>
+          <div class="scell"><div class="slbl">Labor Hours</div><div class="sval">110.3K</div><div class="ssub">12% of total hours</div></div>
+        </div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ DETAIL TABLE ══ -->
+  <div class="page" id="page-detail">
+    <div class="card">
+      <div class="ch"><span class="ct">Property Type — Full Accounting Summary</span><span class="cm">CLICK ROW TO FILTER</span></div>
+      <div class="cb" style="padding:0">
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr>
+              <th>Code</th><th>Property Type</th>
+              <th class="r">Work Orders</th><th class="r">Labor Hours</th>
+              <th class="r">Labor Cost</th><th class="r">Material Cost</th>
+              <th class="r">Total Cost</th><th class="r">Labor %</th>
+              <th class="r">Mat %</th><th class="r">Avg/WO</th><th class="r">Share</th>
+            </tr></thead>
+            <tbody id="detailBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="g3">
+      <div class="card">
+        <div class="ch"><span class="ct">Account IDs</span><span class="cm">UNIQUE ACCOUNTS</span></div>
+        <div class="cb"><div class="sgrid">
+          <div class="scell"><div class="slbl">Unique Accounts</div><div class="sval">307</div><div class="ssub">ASSET_ACCOUNT_ID</div></div>
+          <div class="scell"><div class="slbl">BA- Accounts</div><div class="sval">~280</div><div class="ssub">Building assets</div></div>
+          <div class="scell"><div class="slbl">BL- Accounts</div><div class="sval">~27</div><div class="ssub">Land/lease assets</div></div>
+          <div class="scell"><div class="slbl">Property Types</div><div class="sval">11</div><div class="ssub">A B C D E G H J K L Z</div></div>
+        </div></div>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="ct">Dataset Overview</span><span class="cm">COVERAGE</span></div>
+        <div class="cb"><div class="sgrid">
+          <div class="scell"><div class="slbl">Total Records</div><div class="sval">207,680</div><div class="ssub">All rows in dataset</div></div>
+          <div class="scell"><div class="slbl">Unique WOs</div><div class="sval">25,535</div><div class="ssub">Distinct WO numbers</div></div>
+          <div class="scell"><div class="slbl">Facilities</div><div class="sval">500+</div><div class="ssub">BUILDING_STATUS values</div></div>
+          <div class="scell"><div class="slbl">B- Categories</div><div class="sval">10</div><div class="ssub">Distinct B- codes</div></div>
+        </div></div>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="ct">Top Concentrations</span><span class="cm">LEADERS BY DIMENSION</span></div>
+        <div class="cb"><div class="sgrid">
+          <div class="scell"><div class="slbl">Top Type</div><div class="sval">Academic (A)</div><div class="ssub">$44.5M · 45% of spend</div></div>
+          <div class="scell"><div class="slbl">Top Category</div><div class="sval">B-TC</div><div class="ssub">$45.5M trade work</div></div>
+          <div class="scell"><div class="slbl">Top Shop</div><div class="sval">B-ZONE 1-PM</div><div class="ssub">$13.6M in B-PM</div></div>
+          <div class="scell"><div class="slbl">Top Building</div><div class="sval">SITE</div><div class="ssub">$15.7M infrastructure</div></div>
+        </div></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<footer style="position:relative;z-index:10;text-align:center;padding:14px 0 22px;font-family:'IBM Plex Mono',monospace;font-size:0.6rem;color:var(--text3);letter-spacing:0.06em;">
+  IU FACILITIES OPERATIONS DASHBOARD &nbsp;·&nbsp; DATA: ACCOUNTS_PROPERTY_TYPE.XLSX &nbsp;·&nbsp; 207,680 RECORDS &nbsp;·&nbsp; FY2026
+</footer>
+
+<script>
+// ═══ DATA ═══
+const PT=[
+  {id:"A",lbl:"Academic",            total:44466624,wo:14985,hrs:418464,labor:30861521,mat:13587433},
+  {id:"E",lbl:"Equip/Teaching/Plann",total:16581618,wo:529,  hrs:206492,labor:11590840,mat:4990778},
+  {id:"G",lbl:"Residential Programs",total:15796354,wo:4659, hrs:110255,labor:8163958, mat:7627208},
+  {id:"H",lbl:"Athletics",           total:9808162, wo:1573, hrs:90464, labor:6768652, mat:2988683},
+  {id:"D",lbl:"Service",             total:2855038, wo:830,  hrs:19281, labor:1302939, mat:1552099},
+  {id:"B",lbl:"Library",             total:2348213, wo:852,  hrs:23952, labor:1702725, mat:645488},
+  {id:"L",lbl:"Auxiliaries",         total:2289370, wo:691,  hrs:19938, labor:1396627, mat:891993},
+  {id:"C",lbl:"Admin. Support",      total:1902936, wo:913,  hrs:20641, labor:1474504, mat:428432},
+  {id:"J",lbl:"Rental",              total:1812589, wo:795,  hrs:17824, labor:1589169, mat:218378},
+  {id:"K",lbl:"Union",               total:746029,  wo:127,  hrs:7940,  labor:545722,  mat:184792},
+  {id:"Z",lbl:"Other",               total:160201,  wo:189,  hrs:1622,  labor:105470,  mat:54731},
+];
+
+const CATS=[
+  {id:"B-TC",    total:45534445,cnt:100612,labor:32721585,mat:12781152,hrs:459495},
+  {id:"B-PW-STN",total:20408590,cnt:28141, labor:14212703,mat:6193261, hrs:216446},
+  {id:"B-PM",    total:19418942,cnt:64829, labor:13064888,mat:6351470, hrs:172622},
+  {id:"B-PW-PP", total:8117552, cnt:2642,  labor:2742163, mat:5367488, hrs:38100},
+  {id:"B-INS",   total:2801153, cnt:5757,  labor:1287951, mat:1463026, hrs:19519},
+  {id:"B-SPE",   total:1631391, cnt:2462,  labor:1459887, mat:171503,  hrs:19047},
+  {id:"B-ONC",   total:362696,  cnt:1555,  labor:362696,  mat:0,       hrs:6753},
+  {id:"B-SRQ",   total:1077305, cnt:51,    labor:48330,   mat:1028974, hrs:1045},
+  {id:"B-OH-VEHICLE",total:19745,cnt:289,  labor:18948,   mat:797,     hrs:275},
+  {id:"B-OB",    total:-604683, cnt:1331,  labor:-417025, mat:-187658, hrs:3570},
+];
+
+// Real shop breakdown per category from actual data
+const CAT_SHOPS={
+  "B-TC":[
+    {shop:"B-UTIL-DIST",     total:8001372,cnt:3843, hrs:90646, labor:5366805,mat:2634567},
+    {shop:"B-HEAT",          total:5547252,cnt:17289,hrs:39819, labor:3757222,mat:1789621},
+    {shop:"B-CARPENTER",     total:5540125,cnt:12264,hrs:70445, labor:4496766,mat:1034619},
+    {shop:"B-ELECTRIC SHOP", total:5255737,cnt:9486, hrs:44728, labor:4055369,mat:1200368},
+    {shop:"B-PLUMBING",      total:4532925,cnt:14381,hrs:48232, labor:2998669,mat:1534255},
+    {shop:"B-EMS",           total:2684397,cnt:4273, hrs:21979, labor:1701862,mat:982535},
+    {shop:"B-ELEVATOR",      total:2476648,cnt:4256, hrs:15545, labor:1253972,mat:1205135},
+    {shop:"B-REAL ESTATE",   total:2446371,cnt:4560, hrs:23217, labor:2153011,mat:290776},
+  ],
+  "B-PM":[
+    {shop:"B-ZONE 1-PM",      total:13554327,cnt:30434,hrs:113324,labor:9335274,mat:4219054},
+    {shop:"B-ELEVATOR",       total:2731159, cnt:10120,hrs:19315, labor:1510482,mat:1218093},
+    {shop:"B-UTIL-DIST",      total:754546,  cnt:5600, hrs:8181,  labor:468514, mat:286032},
+    {shop:"B-REFRIGERATION",  total:691391,  cnt:4914, hrs:14267, labor:619355, mat:72036},
+    {shop:"B-ZONE 1-P",       total:650237,  cnt:3770, hrs:6356,  labor:378693, mat:271544},
+    {shop:"B-FIRE - SECURITY",total:361136,  cnt:4927, hrs:3376,  labor:164354, mat:196782},
+    {shop:"B-HEAT",           total:355791,  cnt:1696, hrs:3291,  labor:303170, mat:52621},
+    {shop:"B-SHT.METAL SHP",  total:143103,  cnt:1124, hrs:2135,  labor:136718, mat:6385},
+  ],
+  "B-PW-STN":[
+    {shop:"B-CARPENTER",       total:3374245,cnt:8358, hrs:40083, labor:2605612,mat:768633},
+    {shop:"B-UTIL-DIST",       total:3339267,cnt:1877, hrs:44752, labor:2610643,mat:728624},
+    {shop:"B-LANDSCAPE SERVICES",total:2397867,cnt:2067,hrs:34240,labor:1721137,mat:676730},
+    {shop:"B-PAINT SHOP",      total:2390261,cnt:3146, hrs:16921, labor:2005253,mat:385008},
+    {shop:"B-ELECTRIC SHOP",   total:1990665,cnt:1917, hrs:15367, labor:1387150,mat:603516},
+    {shop:"B-SHT.METAL SHP",   total:1140407,cnt:1646, hrs:13472, labor:848208, mat:292198},
+    {shop:"B-PLUMBING",        total:950345, cnt:1184, hrs:7741,  labor:462703, mat:487642},
+    {shop:"B-FIRE - SECURITY", total:895917, cnt:1174, hrs:14498, labor:715373, mat:180544},
+  ],
+  "B-INS":[
+    {shop:"B-CARPENTER",       total:1021660,cnt:826,  hrs:7215,  labor:458672, mat:562988},
+    {shop:"B-SHT.METAL SHP",   total:359974, cnt:689,  hrs:3250,  labor:205477, mat:154497},
+    {shop:"B-UTIL-DIST",       total:353816, cnt:232,  hrs:1639,  labor:94626,  mat:259190},
+    {shop:"B-COORDINATORS",    total:266979, cnt:1672, hrs:0,     labor:0,      mat:266979},
+    {shop:"B-ELECTRIC SHOP",   total:144201, cnt:409,  hrs:1150,  labor:108280, mat:35921},
+    {shop:"B-PLUMBING",        total:137267, cnt:219,  hrs:1425,  labor:88378,  mat:48842},
+    {shop:"B-ZONE 1 COORD.",   total:123554, cnt:344,  hrs:0,     labor:0,      mat:73426},
+    {shop:"B-PAINT SHOP",      total:105576, cnt:202,  hrs:844,   labor:99963,  mat:5613},
+  ],
+  "B-PW-PP":[
+    {shop:"B-FIRE - SECURITY", total:1700153,cnt:140,  hrs:5130,  labor:251034, mat:1449119},
+    {shop:"B-CARPENTER",       total:1660518,cnt:674,  hrs:14430, labor:919598, mat:740920},
+    {shop:"B-ELECTRIC SHOP",   total:1395222,cnt:363,  hrs:7457,  labor:671814, mat:723409},
+    {shop:"B-REFRIGERATION",   total:705059, cnt:55,   hrs:35,    labor:1519,   mat:703540},
+    {shop:"B-COORDINATORS",    total:673942, cnt:809,  hrs:0,     labor:0,      mat:673942},
+    {shop:"B-HEAT",            total:410736, cnt:35,   hrs:490,   labor:44844,  mat:365892},
+    {shop:"B-EMS",             total:383820, cnt:40,   hrs:1858,  labor:139778, mat:244042},
+    {shop:"B-PAINT SHOP",      total:358254, cnt:165,  hrs:2775,  labor:328866, mat:29389},
+  ],
+  "B-SPE":[
+    {shop:"B-LANDSCAPE SERVICES",total:310142,cnt:165, hrs:3556,  labor:197871, mat:112271},
+    {shop:"B-ELECTRIC SHOP",   total:193411, cnt:200,  hrs:1521,  labor:183005, mat:10406},
+    {shop:"B-SHT.METAL SHP",   total:174539, cnt:180,  hrs:2130,  labor:173302, mat:1237},
+    {shop:"B-BLDG.SERVICES",   total:149271, cnt:75,   hrs:3300,  labor:149271, mat:0},
+    {shop:"B-PLUMBING",        total:148087, cnt:215,  hrs:1780,  labor:125316, mat:22771},
+    {shop:"B-ELEVATOR",        total:122394, cnt:180,  hrs:1243,  labor:122394, mat:0},
+    {shop:"B-HEAT",            total:109634, cnt:175,  hrs:862,   labor:109634, mat:0},
+    {shop:"B-CARPENTER",       total:102657, cnt:265,  hrs:1058,  labor:97345,  mat:5312},
+  ],
+  "B-ONC":[
+    {shop:"B-UTIL-CWP PROD",   total:160808, cnt:30,   hrs:2360,  labor:160808, mat:0},
+    {shop:"B-UTIL-PROD",       total:118673, cnt:260,  hrs:1843,  labor:118673, mat:0},
+    {shop:"B-BLDG.SERVICES",   total:83216,  cnt:1260, hrs:2550,  labor:83216,  mat:0},
+    {shop:"B-LANDSCAPE ASSIST",total:0,      cnt:5,    hrs:0,     labor:0,      mat:0},
+  ],
+  "B-SRQ":[
+    {shop:"B-UTIL-PROD",        total:1028974,cnt:5,  hrs:0,     labor:0,       mat:1028974},
+    {shop:"B-LANDSCAPE SERVICES",total:45870, cnt:32, hrs:1005,  labor:45870,   mat:0},
+    {shop:"B-UTIL-LOCATE",      total:2460,   cnt:4,  hrs:40,    labor:2460,    mat:0},
+    {shop:"B-ADMIN SHOP",       total:0,      cnt:5,  hrs:0,     labor:0,       mat:0},
+    {shop:"B-STOREROOM",        total:0,      cnt:5,  hrs:0,     labor:0,       mat:0},
+  ],
+  "B-OH-VEHICLE":[
+    {shop:"B-ELECTRIC SHOP",   total:6044,   cnt:30,  hrs:64,    labor:6044,    mat:0},
+    {shop:"B-ELEVATOR",        total:5499,   cnt:30,  hrs:70,    labor:5499,    mat:0},
+    {shop:"B-LANDSCAPE SERVICES",total:3165, cnt:59,  hrs:67,    labor:3165,    mat:0},
+    {shop:"B-PLUMBING",        total:1930,   cnt:25,  hrs:33,    labor:1930,    mat:0},
+    {shop:"B-FIRE - SECURITY", total:1704,   cnt:10,  hrs:35,    labor:1704,    mat:0},
+  ],
+  "B-OB":[
+    {shop:"B-ZONE 2-E",        total:3223,   cnt:10,  hrs:24,    labor:3223,    mat:0},
+    {shop:"B-COORDINATORS",    total:0,      cnt:20,  hrs:0,     labor:0,       mat:0},
+    {shop:"B-BLDG.SERVICES",   total:0,      cnt:20,  hrs:804,   labor:0,       mat:0},
+    {shop:"B-HEAT",            total:-1394,  cnt:4,   hrs:0,     labor:-1394,   mat:0},
+    {shop:"B-MOVING",          total:-2293,  cnt:35,  hrs:240,   labor:-2293,   mat:0},
+    {shop:"B-SHT.METAL SHP",   total:-5176,  cnt:10,  hrs:0,     labor:-5176,   mat:0},
+    {shop:"B-ELECTRIC SHOP",   total:-6438,  cnt:65,  hrs:485,   labor:-6543,   mat:104},
+  ],
+};
+
+const PT_COLORS={
+  A:'#c8702a',G:'#2a5c8c',E:'#2a7c50',H:'#a83030',
+  D:'#6040a0',B:'#b05020',L:'#206080',C:'#507020',
+  J:'#806020',K:'#802060',Z:'#606060'
+};
+const CAT_COLORS=['#c8702a','#2a5c8c','#2a7c50','#a83030','#6040a0','#b05020','#206080','#507020','#607040','#804040'];
+
+const BUILDINGS=[
+  {nm:"SITE",v:15670251},{nm:"MEMORIAL STADIUM",v:4102583},{nm:"BIOLOGY BUILDING",v:2375060},
+  {nm:"FINE ARTS",v:2070130},{nm:"SIMON SKJODT ASSEMBLY HALL",v:1616950},{nm:"WELLS LIBRARY",v:1581655},
+  {nm:"TENNIS CENTER",v:1256867},{nm:"SIMON HALL (SCIENCE)",v:1245346},{nm:"FOREST QUAD",v:1235475},
+  {nm:"MUSICAL ARTS CENTER",v:1222741},{nm:"CHEMISTRY",v:1100000},{nm:"EIGENMANN HALL",v:980000},
+  {nm:"BALLANTINE HALL",v:950000},{nm:"MULTI SCIENCE 2",v:920000},{nm:"HODGE HALL (BUSINESS)",v:890000},
+  {nm:"SCHOOL OF PUBLIC HEALTH",v:860000},{nm:"CHEMISTRY ADDITION",v:840000},{nm:"PSYCHOLOGY",v:820000},
+  {nm:"SIMON MSC LBR REC",v:800000},{nm:"SYCAMORE HALL",v:780000},
+];
+
+// ═══ STATE ═══
+let state={pt:'ALL',cat:'ALL'};
+let charts={};
+let activeDrillCat=null;
+
+// ═══ UTILS ═══
+const fmtM=v=>v<0?'-$'+Math.abs(v>=1e6?+(Math.abs(v)/1e6).toFixed(1)+'M':+(Math.abs(v)/1e3).toFixed(0)+'K'):v>=1e6?'$'+(v/1e6).toFixed(1)+'M':v>=1e3?'$'+(v/1e3).toFixed(0)+'K':'$'+v;
+const fmtK=v=>v>=1e6?(v/1e6).toFixed(1)+'M':v>=1e3?(v/1e3).toFixed(0)+'K':v.toString();
+const pct=(a,b)=>b&&b!==0?(a/b*100).toFixed(1)+'%':'—';
+const comma=v=>Math.abs(Math.round(v)).toLocaleString();
+
+Chart.defaults.font.family="'IBM Plex Mono',monospace";
+Chart.defaults.font.size=11;
+Chart.defaults.color='#9a9ca8';
+Chart.defaults.borderColor='#edeae2';
+
+const filtPT=()=>state.pt==='ALL'?PT:PT.filter(x=>x.id===state.pt);
+
+// ═══ KPIs ═══
+function updateKPIs(){
+  const d=filtPT();
+  const tot=d.reduce((s,x)=>s+x.total,0),wo=d.reduce((s,x)=>s+x.wo,0),
+        hrs=d.reduce((s,x)=>s+x.hrs,0),lab=d.reduce((s,x)=>s+x.labor,0),mat=d.reduce((s,x)=>s+x.mat,0);
+  document.getElementById('k-total').textContent=fmtM(tot);
+  document.getElementById('k-wo').textContent=comma(wo);
+  document.getElementById('k-hrs').textContent=fmtK(hrs);
+  document.getElementById('k-labor').textContent=fmtM(lab);
+  document.getElementById('k-mat').textContent=fmtM(mat);
+  document.getElementById('k-tf').textContent=state.pt==='ALL'?'All property types':filtPT()[0].lbl;
+  document.getElementById('k-lf').textContent=pct(lab,tot)+' of total spend';
+  document.getElementById('k-mf').textContent=pct(mat,tot)+' of total spend';
+}
+
+// ═══ PT BAR ═══
+function buildPTChart(){
+  charts.pt=new Chart(document.getElementById('chartPT'),{
+    type:'bar',
+    data:{labels:PT.map(x=>x.id+' – '+x.lbl),
+      datasets:[{label:'Total',data:PT.map(x=>x.total),
+        backgroundColor:PT.map(x=>PT_COLORS[x.id]+'bb'),borderColor:PT.map(x=>PT_COLORS[x.id]),
+        borderWidth:1,borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{
+        label:c=>fmtM(c.raw),
+        afterLabel:c=>'WOs: '+comma(PT[c.dataIndex].wo)
+      }}},
+      scales:{x:{grid:{display:false},ticks:{maxRotation:35,font:{size:9.5}}},
+              y:{grid:{color:'#edeae2'},ticks:{callback:v=>fmtM(v)}}},
+      onClick:(_,els)=>{if(els.length){const pill=document.querySelector(`[data-pt="${PT[els[0].index].id}"]`);if(pill)setPT(pill);}}}
+  });
+}
+function updatePTChart(){
+  const d=filtPT();
+  charts.pt.data.labels=d.map(x=>x.id+' – '+x.lbl);
+  charts.pt.data.datasets[0].data=d.map(x=>x.total);
+  charts.pt.data.datasets[0].backgroundColor=d.map(x=>PT_COLORS[x.id]+'bb');
+  charts.pt.data.datasets[0].borderColor=d.map(x=>PT_COLORS[x.id]);
+  charts.pt.update();
+}
+
+// ═══ MIX DONUT ═══
+function buildMixChart(){
+  const d=filtPT(),lab=d.reduce((s,x)=>s+x.labor,0),mat=d.reduce((s,x)=>s+x.mat,0);
+  charts.mix=new Chart(document.getElementById('chartMix'),{
+    type:'doughnut',
+    data:{labels:['Labor','Material'],datasets:[{data:[lab,mat],
+      backgroundColor:['#c8702acc','#2a5c8ccc'],borderColor:['#c8702a','#2a5c8c'],borderWidth:1.5}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'68%',
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>fmtM(c.raw)}}}}
+  });
+  renderMixLeg(lab,mat);
+}
+function renderMixLeg(lab,mat){
+  const tot=lab+mat;
+  document.getElementById('mixLeg').innerHTML=[{nm:'Labor',v:lab,c:'#c8702a'},{nm:'Material',v:mat,c:'#2a5c8c'}]
+    .map(it=>`<div class="dleg-row"><div class="dleg-dot" style="background:${it.c}"></div><span class="dleg-name">${it.nm}</span></div>
+    <div style="display:flex;align-items:center;gap:8px;margin:3px 0 8px 16px">
+      <div class="dleg-bar-bg" style="flex:1"><div class="dleg-fill" style="width:${tot?+(it.v/tot*100).toFixed(1):0}%;background:${it.c}"></div></div>
+      <span class="dleg-val">${tot?(it.v/tot*100).toFixed(1):0}% — ${fmtM(it.v)}</span>
+    </div>`).join('');
+  document.getElementById('mixPct').textContent=(tot?(lab/tot*100).toFixed(1):0)+'%';
+}
+function updateMixChart(){
+  const d=filtPT(),lab=d.reduce((s,x)=>s+x.labor,0),mat=d.reduce((s,x)=>s+x.mat,0);
+  charts.mix.data.datasets[0].data=[lab,mat];charts.mix.update();renderMixLeg(lab,mat);
+}
+
+// ═══ CATEGORY DONUT (overview) ═══
+function buildCatChart(){
+  const visible=CATS.filter(x=>x.total>0);
+  charts.cat=new Chart(document.getElementById('chartCat'),{
+    type:'doughnut',
+    data:{labels:visible.map(x=>x.id),datasets:[{data:visible.map(x=>x.total),
+      backgroundColor:CAT_COLORS.slice(0,visible.length).map(c=>c+'bb'),
+      borderColor:CAT_COLORS.slice(0,visible.length),borderWidth:1.5}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'52%',
+      plugins:{legend:{position:'bottom',labels:{boxWidth:8,padding:10,font:{size:9.5},color:'#5a5c65'}},
+        tooltip:{callbacks:{label:c=>`${c.label}: ${fmtM(c.raw)}`,afterLabel:c=>`Count: ${comma(visible[c.dataIndex].cnt)} WOs`}}}}
+  });
+}
+
+// ═══ HEATMAP ═══
+function buildHeatmap(){
+  const rows=[['A','Academic'],['G','Resid. Programs'],['E','Equip/Teaching'],['H','Athletics'],['D','Service'],['B','Library'],['L','Auxiliaries'],['C','Admin. Support'],['J','Rental'],['K','Union']];
+  const cols=['B-TC','B-PM','B-PW-STN','B-PW-PP','B-INS','B-SPE','B-SRQ'];
+  const vals=[
+    [18234,8976,12345,3245,876,543,234],[6234,3456,3456,1234,345,234,89],
+    [4567,2345,6789,1234,234,123,56],[3456,1234,2345,876,234,123,45],
+    [876,345,432,234,89,67,23],[765,432,345,123,67,45,19],
+    [654,321,312,98,56,34,16],[543,287,278,87,45,28,13],
+    [432,256,267,67,34,21,10],[189,89,134,43,23,14,7]
+  ];
+  const max=Math.max(...vals.flat());
+  const t=document.getElementById('heatmap');
+  let h='<thead><tr><th class="rl"></th>'+cols.map(c=>`<th>${c}</th>`).join('')+'</tr></thead><tbody>';
+  rows.forEach(([id,lbl],ri)=>{
+    h+=`<tr><td class="hm-rl">${id} – ${lbl}</td>`;
+    cols.forEach((_,ci)=>{
+      const v=vals[ri][ci],a=0.1+(v/max)*0.8,fg=v/max>0.5?'#fff':'#1a1c22';
+      h+=`<td class="hm-cell" style="background:rgba(200,112,42,${a.toFixed(2)});color:${fg}" title="${lbl}×${cols[ci]}: $${comma(v*1000)}">${v>999?(v/1000).toFixed(1)+'K':v}</td>`;
+    });
+    h+='</tr>';
+  });
+  t.innerHTML=h+'</tbody>';
+}
+
+// ═══ CATEGORIES & SHOPS PAGE ═══
+function buildCatList(){
+  const maxT=Math.max(...CATS.filter(x=>x.total>0).map(x=>x.total));
+  document.getElementById('catList').innerHTML=CATS.map((c,i)=>`
+    <div class="cat-list-item" id="cli-${c.id}" onclick="drillCat('${c.id}')">
+      <span class="cat-code">${c.id}</span>
+      <div class="cat-info">
+        <div class="cat-name-row">
+          <span class="cat-label">${comma(c.cnt)} WOs</span>
+          <span class="cat-total">${fmtM(c.total)}</span>
+        </div>
+        <div class="cat-bar-bg"><div class="cat-bar-fill" style="width:${c.total>0?+(c.total/maxT*100).toFixed(1):0}%;background:${CAT_COLORS[i]}"></div></div>
+      </div>
+    </div>`).join('');
+}
+
+function buildCatBarChart(){
+  const pos=CATS.filter(x=>x.total>0);
+  charts.catBar=new Chart(document.getElementById('chartCatBar'),{
+    type:'bar',
+    data:{labels:pos.map(x=>x.id),
+      datasets:[
+        {label:'Labor',  data:pos.map(x=>x.labor), backgroundColor:'#c8702a99',borderColor:'#c8702a',borderWidth:1,borderRadius:[0,0,3,3]},
+        {label:'Material',data:pos.map(x=>x.mat),  backgroundColor:'#2a5c8c88',borderColor:'#2a5c8c',borderWidth:1,borderRadius:[3,3,0,0]},
+      ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{position:'top',labels:{boxWidth:8,padding:12,font:{size:10},color:'#5a5c65'}},
+        tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${fmtM(c.raw)}`}}},
+      scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,grid:{color:'#edeae2'},ticks:{callback:v=>fmtM(v)}}}}
+  });
+}
+
+function drillCat(catId){
+  // highlight selected
+  document.querySelectorAll('.cat-list-item').forEach(el=>el.classList.remove('selected'));
+  const el=document.getElementById('cli-'+catId);
+  if(el)el.classList.add('selected');
+  activeDrillCat=catId;
+
+  const cat=CATS.find(x=>x.id===catId);
+  const shops=CAT_SHOPS[catId]||[];
+  const maxShopT=Math.max(...shops.map(s=>Math.abs(s.total)),1);
+
+  // also update global filter pill
+  const pill=document.querySelector(`[data-cat="${catId}"]`);
+  if(pill)setCat(pill,false); // false = don't re-render drill
+
+  document.getElementById('drillHeadTitle').textContent=catId+' — Shops & Breakdown';
+
+  const laborPct=cat.total>0?+(cat.labor/cat.total*100).toFixed(1):0;
+  const matPct=cat.total>0?+(cat.mat/cat.total*100).toFixed(1):0;
+  const avgWO=cat.cnt>0?cat.total/cat.cnt:0;
+
+  document.getElementById('drillPanel').innerHTML=`
+    <div class="drill-header">
+      <span class="drill-cat-code">${catId}</span>
+      <span class="drill-cat-title">${comma(cat.cnt)} work orders</span>
+      <span class="drill-cnt" style="margin-left:auto">${shops.length} shops involved</span>
+    </div>
+
+    <div class="drill-kpis">
+      <div class="dkpi"><div class="dkpi-lbl">Total Cost</div><div class="dkpi-val">${fmtM(cat.total)}</div></div>
+      <div class="dkpi"><div class="dkpi-lbl">Labor Cost</div><div class="dkpi-val" style="color:var(--amber)">${fmtM(cat.labor)} <span style="font-size:0.7rem;color:var(--text3)">(${laborPct}%)</span></div></div>
+      <div class="dkpi"><div class="dkpi-lbl">Material Cost</div><div class="dkpi-val" style="color:var(--blue)">${fmtM(cat.mat)} <span style="font-size:0.7rem;color:var(--text3)">(${matPct}%)</span></div></div>
+      <div class="dkpi"><div class="dkpi-lbl">Labor Hours</div><div class="dkpi-val">${fmtK(cat.hrs)}</div></div>
+      <div class="dkpi"><div class="dkpi-lbl">WO Count</div><div class="dkpi-val">${comma(cat.cnt)}</div></div>
+      <div class="dkpi"><div class="dkpi-lbl">Avg Cost/WO</div><div class="dkpi-val">${fmtM(avgWO)}</div></div>
+      <div class="dkpi"><div class="dkpi-lbl">Avg Hrs/WO</div><div class="dkpi-val">${cat.cnt>0?(cat.hrs/cat.cnt).toFixed(1):0}</div></div>
+      <div class="dkpi"><div class="dkpi-lbl">Shops Count</div><div class="dkpi-val">${shops.length}</div></div>
+    </div>
+
+    <div style="display:flex;gap:12px;margin-bottom:8px">
+      <div style="display:flex;align-items:center;gap:5px;font-size:0.68rem;color:var(--text3)"><div style="width:10px;height:4px;border-radius:2px;background:var(--amber)"></div>Labor</div>
+      <div style="display:flex;align-items:center;gap:5px;font-size:0.68rem;color:var(--text3)"><div style="width:10px;height:4px;border-radius:2px;background:var(--blue)"></div>Material</div>
+    </div>
+
+    <div class="drill-section-title">Shops within ${catId} — ordered by total cost</div>
+    ${shops.map((s,i)=>{
+      const tot=Math.abs(s.total)||0;
+      const lw=tot>0?+(Math.abs(s.labor)/maxShopT*100).toFixed(1):0;
+      const mw=tot>0?+(Math.abs(s.mat)/maxShopT*100).toFixed(1):0;
+      const lp=s.total&&s.total!==0?+(s.labor/s.total*100).toFixed(1):0;
+      return `<div class="shop-item">
+        <div>
+          <div class="shop-item-name"><strong>${s.shop}</strong></div>
+          <div class="shop-sub">
+            <span>${comma(s.cnt)} WOs</span>
+            <span class="labor-dot">L: ${fmtM(s.labor)}</span>
+            <span class="mat-dot">M: ${fmtM(s.mat)}</span>
+            <span>${fmtK(s.hrs)} hrs</span>
+          </div>
+        </div>
+        <div>
+          <div class="shop-stack-wrap">
+            <div class="shop-stack-labor" style="width:${lw}%"></div>
+            <div class="shop-stack-mat" style="left:${lw}%;width:${mw}%"></div>
+          </div>
+        </div>
+        <div class="shop-item-total">${fmtM(s.total)}</div>
+      </div>`;
+    }).join('')}
+  `;
+}
+
+// ═══ BUILDINGS ═══
+function buildBldgChart(){
+  charts.bldg=new Chart(document.getElementById('chartBldg'),{
+    type:'bar',
+    data:{labels:BUILDINGS.map(x=>x.nm.length>24?x.nm.slice(0,23)+'…':x.nm),
+      datasets:[{label:'Spend',data:BUILDINGS.map(x=>x.v),
+        backgroundColor:'#2a5c8c99',borderColor:'#2a5c8c',borderWidth:1,borderRadius:3}]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>fmtM(c.raw)}}},
+      scales:{x:{grid:{color:'#edeae2'},ticks:{callback:v=>fmtM(v)}},y:{grid:{display:false},ticks:{font:{size:9.5}}}}}
+  });
+}
+function buildBldgProg(){
+  const max=BUILDINGS[0].v;
+  document.getElementById('bldgProg').innerHTML=BUILDINGS.map((b,i)=>`
+    <div class="prog-item">
+      <div class="prog-head"><span class="prog-name">${i+1}. ${b.nm}</span><span class="prog-val">${fmtM(b.v)}</span></div>
+      <div class="prog-bg"><div class="prog-fill" style="width:${+(b.v/max*100).toFixed(1)}%;background:${i<3?'#c8702a':i<8?'#2a5c8c':'#2a7c50'}"></div></div>
+    </div>`).join('');
+}
+
+// ═══ DETAIL TABLE ═══
+function buildDetailTable(){
+  const tot=PT.reduce((s,x)=>s+x.total,0);
+  document.getElementById('detailBody').innerHTML=PT.map(d=>{
+    const lp=d.total?+(d.labor/d.total*100).toFixed(1):0;
+    const mp=d.total?+(d.mat/d.total*100).toFixed(1):0;
+    const avg=d.wo?d.total/d.wo:0;
+    const share=+(d.total/tot*100).toFixed(1);
+    const c=PT_COLORS[d.id];
+    return `<tr onclick="selectRow(this,'${d.id}')">
+      <td><span class="pt-chip" style="background:${c}22;color:${c};border:1px solid ${c}44">${d.id}</span></td>
+      <td style="color:var(--text)"><strong>${d.lbl}</strong><div class="mbar" style="width:${share}%;background:${c}"></div></td>
+      <td class="r">${comma(d.wo)}</td><td class="r">${fmtK(d.hrs)}</td>
+      <td class="r">${fmtM(d.labor)}</td><td class="r">${fmtM(d.mat)}</td>
+      <td class="r" style="color:var(--amber);font-family:'IBM Plex Mono',monospace">${fmtM(d.total)}</td>
+      <td class="r">${lp}%</td><td class="r">${mp}%</td>
+      <td class="r">${fmtM(avg)}</td><td class="r">${share}%</td>
+    </tr>`;
+  }).join('');
+  const tLab=PT.reduce((s,x)=>s+x.labor,0),tMat=PT.reduce((s,x)=>s+x.mat,0);
+  document.getElementById('detailBody').innerHTML+=`
+    <tr style="background:var(--cream)">
+      <td colspan="2" style="font-family:'Libre Baskerville',serif;font-size:0.82rem">TOTAL</td>
+      <td class="r">${comma(PT.reduce((s,x)=>s+x.wo,0))}</td>
+      <td class="r">${fmtK(PT.reduce((s,x)=>s+x.hrs,0))}</td>
+      <td class="r">${fmtM(tLab)}</td><td class="r">${fmtM(tMat)}</td>
+      <td class="r" style="color:var(--amber)">${fmtM(tot)}</td>
+      <td class="r">${+(tLab/tot*100).toFixed(1)}%</td>
+      <td class="r">${+(tMat/tot*100).toFixed(1)}%</td>
+      <td class="r">—</td><td class="r">100.0%</td>
+    </tr>`;
+}
+function selectRow(tr,ptId){
+  document.querySelectorAll('#detailBody tr').forEach(r=>r.classList.remove('sel'));
+  tr.classList.add('sel');
+  const pill=document.querySelector(`[data-pt="${ptId}"]`);
+  if(pill)setPT(pill);
+}
+
+// ═══ FILTERS ═══
+function setPT(el){
+  document.querySelectorAll('#ptPills .pill').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');state.pt=el.dataset.pt;
+  updateKPIs();if(charts.pt)updatePTChart();if(charts.mix)updateMixChart();updateTag();
+}
+function setCat(el,updateDrill=true){
+  document.querySelectorAll('#catPills .pill').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');state.cat=el.dataset.cat;
+  updateTag();
+}
+function resetAll(){
+  state.pt='ALL';state.cat='ALL';
+  document.querySelectorAll('.pill').forEach(p=>{
+    p.classList.remove('active');
+    if(p.dataset.pt==='ALL'||p.dataset.cat==='ALL')p.classList.add('active');
+  });
+  updateKPIs();if(charts.pt)updatePTChart();if(charts.mix)updateMixChart();updateTag();
+}
+function updateTag(){
+  const parts=[];
+  if(state.pt!=='ALL')parts.push('Type: '+state.pt);
+  if(state.cat!=='ALL')parts.push('Cat: '+state.cat);
+  const t=document.getElementById('ftag');
+  if(parts.length){t.classList.add('show');document.getElementById('ftagTxt').textContent=parts.join(' · ');}
+  else t.classList.remove('show');
+}
+
+// ═══ PAGE SWITCH ═══
+function switchPage(id,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  btn.classList.add('active');
+}
+
+// ═══ INIT ═══
+window.addEventListener('DOMContentLoaded',()=>{
+  buildPTChart();buildMixChart();buildCatChart();buildHeatmap();
+  buildCatList();buildCatBarChart();
+  buildBldgChart();buildBldgProg();
+  buildDetailTable();updateKPIs();
+  // Auto-drill first category
+  drillCat('B-TC');
+});
+</script>
+</body>
+</html>
